@@ -85,6 +85,31 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_booking_per_doctor_slot
 -- Aynı mantık hasta için: bir hasta aynı anda iki farklı doktorda olamaz.
 CREATE UNIQUE INDEX IF NOT EXISTS one_booking_per_patient_slot
     ON appointments (patient_id, date, time) WHERE status = 'booked';
+
+-- BEKLEME LİSTESİ: "Bu doktorun bu günü dolu, yer açılırsa bana verin."
+-- Saat (time) YOK: hasta o günün herhangi bir saatini bekliyor.
+-- Sıra: ilk yazılan ilk alır (created_at / id küçük olan önce).
+CREATE TABLE IF NOT EXISTS waiting_list (
+    id         INTEGER PRIMARY KEY,
+    doctor_id  INTEGER NOT NULL REFERENCES doctors(id),
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    date       TEXT    NOT NULL,                                   -- 'YYYY-MM-DD'
+    created_at TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE (doctor_id, patient_id, date)   -- aynı hasta aynı gün için iki kez sıraya giremez
+);
+
+-- HATIRLATMALAR (simüle e-posta): gerçek e-posta GÖNDERİLMEZ.
+-- Mesaj burada saklanır; zamanı gelince "gönderildi" işaretlenir ve
+-- hastanın uygulama içindeki gelen kutusunda görünür.
+-- Her mesaj bir randevuya bağlı (hasta ve doktor bilgisi randevudan bulunur).
+CREATE TABLE IF NOT EXISTS reminders (
+    id             INTEGER PRIMARY KEY,
+    appointment_id INTEGER NOT NULL REFERENCES appointments(id),
+    send_at        TEXT    NOT NULL,                     -- 'YYYY-MM-DD HH:MM', ne zaman gönderilecek
+    message        TEXT    NOT NULL,                     -- mesajın metni
+    sent           INTEGER NOT NULL DEFAULT 0
+                   CHECK (sent IN (0, 1))                -- 0 = bekliyor, 1 = gönderildi
+);
 """
 
 
