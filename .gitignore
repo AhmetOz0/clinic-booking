@@ -1,0 +1,12 @@
+# Sanal ortam (herkes kendi bilgisayarında kurar)
+.venv/
+
+# Python'un otomatik ürettiği önbellek dosyaları
+__pycache__/
+*.pyc
+
+# Veritabanı dosyaları (seed.py ile yeniden üretilir)
+*.db
+
+# macOS'un oluşturduğu gereksiz dosya
+.DS_Store
