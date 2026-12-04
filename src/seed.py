@@ -83,7 +83,7 @@ def seed(path=DB_PATH):
 
     conn = get_connection(path)
 
-    # Doktorları ekle. executemany: listedeki HER tuple için bu INSERT'i bir kez çalıştırır.executemany() birden fazla kaydı tek bir SQL komutuyla sırayla eklemek için kullanılır.
+    # Doktorları ekle. executemany: listedeki HER tuple için bu INSERT'i bir kez çalıştırır.
     # ? işaretleri tuple'daki değerlerle sırayla doldurulur (SQL injection'a karşı güvenli).
     conn.executemany("INSERT INTO doctors (name, specialty) VALUES (?, ?)", DOCTORS)
 
@@ -101,7 +101,7 @@ def seed(path=DB_PATH):
     conn.commit()
 
     conn.close()
-    print(f"Seeded {path}: {len(DOCTORS)} doctors, 20 patients, {len(SCHEDULES)} schedule rows")
+    print(f"Seeded {path}: {len(DOCTORS)} doctors, {len(patients)} patients, {len(SCHEDULES)} schedule rows")
 
 
 if __name__ == "__main__":
