@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Clinic Booking</title>
+</head>
+<body>
+  <h1><a href="{{ url_for('home') }}">Clinic Booking</a></h1>
+
+  {# flash() ile gönderilen mesajlar (hata/bilgi) burada görünür. #}
+  {% for message in get_flashed_messages() %}
+    <p role="alert"><strong>{{ message }}</strong></p>
+  {% endfor %}
+
+  {# Diğer sayfalar içeriklerini bu bloğun içine koyar. #}
+  {% block content %}{% endblock %}
+</body>
+</html>
