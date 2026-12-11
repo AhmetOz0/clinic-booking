@@ -12,6 +12,7 @@
 
 import os
 import sys
+import datetime
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 
@@ -83,9 +84,27 @@ def patient_home():
 
 @app.route("/doctor")
 def doctor_home():
-    # Yer tutucu: gerçek doktor sayfası buraya gelecek.
-    return "Doctor pages will be here. <a href='/'>Back</a>"
+    # Checks if role is doctor
+    if session.get("role") != "doctor":
+        flash("You are not a doctor")
+        return redirect(url_for("home"))
 
+    # Date arrangement
+    view = request.args.get("view", "day")
+    start = datetime.date.today()
+    end = start + datetime.timedelta(days=6) if view == "week" else start
+
+    # Connect to DB
+    conn = get_connection(app.config["DB_PATH"])
+    appointments = conn.execute(
+        "SELECT appointments.date, appointments.time, patients.name "
+        "FROM appointments JOIN patients ON appointments.patient_id = patients.id "
+        "WHERE appointments.doctor_id = ? AND status = 'booked' AND date BETWEEN ? AND ? "
+        "ORDER BY date, time",
+        (session["user_id"], str(start), str(end)),
+    ).fetchall()
+    conn.close()
+    return render_template("doctor_home.html", appointments=appointments, view=view)
 
 if __name__ == "__main__":
     # debug=True: kod değişince sunucu kendini yeniler, hatayı tarayıcıda gösterir.
