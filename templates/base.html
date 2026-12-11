@@ -2,10 +2,35 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Clinic Booking</title>
+  {# Hazır sade stil: class yazmadan form, tablo ve butonları düzenler. #}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.min.css">
 </head>
 <body>
+<main>
   <h1><a href="{{ url_for('home') }}">Clinic Booking</a></h1>
+
+  {# Giriş yapan kişinin rolüne göre menü: her sayfada aynı yerde görünür. #}
+  {% if session.get("role") == "patient" %}
+    <nav>
+      <ul>
+        <li><a href="{{ url_for('patient_home') }}">Doctors</a></li>
+        <li><a href="{{ url_for('patient_appointments') }}">My Appointments</a></li>
+        <li><a href="{{ url_for('patient_inbox') }}">Inbox</a></li>
+        <li><a href="{{ url_for('logout') }}">Log out</a></li>
+      </ul>
+    </nav>
+  {% elif session.get("role") == "doctor" %}
+    <nav>
+      <ul>
+        <li><a href="{{ url_for('doctor_home') }}">My Appointments</a></li>
+        <li><a href="{{ url_for('doctor_hours') }}">Working Hours</a></li>
+        <li><a href="{{ url_for('stats_page') }}">Statistics</a></li>
+        <li><a href="{{ url_for('logout') }}">Log out</a></li>
+      </ul>
+    </nav>
+  {% endif %}
 
   {# flash() ile gönderilen mesajlar (hata/bilgi) burada görünür. #}
   {% for message in get_flashed_messages() %}
@@ -14,5 +39,6 @@
 
   {# Diğer sayfalar içeriklerini bu bloğun içine koyar. #}
   {% block content %}{% endblock %}
+</main>
 </body>
 </html>

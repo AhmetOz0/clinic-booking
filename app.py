@@ -309,13 +309,16 @@ def doctor_hours():
             weekday = int(request.form.get("weekday", ""))
             start_time = request.form.get("start_time", "")
             end_time = request.form.get("end_time", "")
-            slot_minutes = int(request.form.get("slot_minutes", ""))
+            slot_text = request.form.get("slot_minutes", "")
             if start_time == "" and end_time == "":
                 conn.execute(
                     "DELETE FROM schedules WHERE doctor_id = ? AND weekday = ?",
                     (session["user_id"], weekday),
                 )
             else:
+                if not slot_text.isdigit():
+                    raise ValueError("Slot minutes must be a number")
+                slot_minutes = int(slot_text)
                 check_hours(weekday, start_time, end_time, slot_minutes)
                 conn.execute(
                     "INSERT INTO schedules (doctor_id, weekday, start_time, end_time, slot_minutes) "
