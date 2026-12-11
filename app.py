@@ -82,6 +82,7 @@ def patient_home():
 
 # --- DOKTOR + İSTATİSTİK SAYFALARI -------------------------------------------
 
+# Lists the doctors booked appointments for today and next 7 days.
 @app.route("/doctor")
 def doctor_home():
     # Checks if role is doctor
@@ -105,6 +106,69 @@ def doctor_home():
     ).fetchall()
     conn.close()
     return render_template("doctor_home.html", appointments=appointments, view=view)
+
+# Raises error if the working hours entered by a doctor are not valid.
+def check_hours(weekday, start_time, end_time, slot_minutes):
+    if weekday not in range(7):
+        raise ValueError("Invalid day")
+    
+    datetime.datetime.strptime(start_time, "%H:%M")
+    datetime.datetime.strptime(end_time, "%H:%M")
+    if len(start_time) != 5 or len(end_time) != 5:
+        raise ValueError("Time must be HH:MM")
+
+    if start_time >= end_time:
+        raise ValueError("Start time must be before end time")
+    if not 10 <= slot_minutes <= 120:
+        raise ValueError("Slot minute is invalid") 
+
+
+
+# Shows the doctors weekly working hours.
+@app.route("/doctor/hours", methods=["GET", "POST"])
+def doctor_hours():
+    # Checks if role is doctor
+    if session.get("role") != "doctor":
+        flash("You are not a doctor")
+        return redirect(url_for("home"))
+    # Connect DB
+    conn = get_connection(app.config["DB_PATH"])
+    if request.method == "POST":
+        try:
+            weekday = int(request.form.get("weekday", ""))
+            start_time = request.form.get("start_time", "")
+            end_time = request.form.get("end_time", "")
+            slot_minutes = int(request.form.get("slot_minutes", ""))
+            if start_time == "" and end_time == "":
+                conn.execute(
+                    "DELETE FROM schedules WHERE doctor_id = ? AND weekday = ?",
+                    (session["user_id"], weekday),
+                )
+            else:
+                check_hours(weekday, start_time, end_time, slot_minutes)
+                conn.execute(
+                    "INSERT INTO schedules (doctor_id, weekday, start_time, end_time, slot_minutes) "
+                    "VALUES (?, ?, ?, ?, ?) "
+                    "ON CONFLICT (doctor_id, weekday) DO UPDATE SET "
+                    "start_time = excluded.start_time, end_time = excluded.end_time, "
+                    "slot_minutes = excluded.slot_minutes",
+                    (session["user_id"], weekday, start_time, end_time, slot_minutes),
+                )
+            conn.commit()
+            flash("Saved")
+        except ValueError as e:
+            flash(str(e))
+
+
+    rows = conn.execute(
+        "SELECT weekday, start_time, end_time, slot_minutes "
+        "FROM schedules WHERE doctor_id = ?",
+        (session["user_id"],),
+    ).fetchall()
+    conn.close()
+    hours = {row["weekday"]: row for row in rows}
+    return render_template("doctor_hours.html", hours=hours)
+
 
 if __name__ == "__main__":
     # debug=True: kod değişince sunucu kendini yeniler, hatayı tarayıcıda gösterir.
