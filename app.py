@@ -104,7 +104,7 @@ def doctor_home():
         (session["user_id"], str(start), str(end)),
     ).fetchall()
     conn.close()
-    return "Doctor pages will be here. <a href='/'>Back</a>"
+    return render_template("doctor_home.html", appointments=appointments, view=view)
 
 if __name__ == "__main__":
     # debug=True: kod değişince sunucu kendini yeniler, hatayı tarayıcıda gösterir.

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>My appointments ({{ "this week" if view == "week" else "today" }})</h2>
+<p>
+  <a href="{{ url_for('doctor_home') }}">Today</a>
+  <a href="{{ url_for('doctor_home', view='week') }}">This week</a>
+  <a href="{{ url_for('logout') }}">Log out</a>
+</p>
+
+{% if appointments %}
+<table>
+  <tr><th>Date</th><th>Time</th><th>Patient</th></tr>
+  {% for a in appointments %}
+  <tr><td>{{ a['date'] }}</td><td>{{ a['time'] }}</td><td>{{ a['name'] }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No appointments.</p>
+{% endif %}
+{% endblock %}
