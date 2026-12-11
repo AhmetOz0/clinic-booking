@@ -54,8 +54,17 @@ def notify_promoted(conn, appointment_id):
     )
     conn.commit()
 def send_due(conn, now=None):
-    pass
-
+    # Get current time if None
+    if now is None:
+        now = datetime.datetime.now().strftime(FORMAT)
+    
+    conn.execute(
+        "UPDATE reminders SET sent = 1 "
+        "WHERE sent = 0 AND send_at <= ? "
+        "AND appointment_id IN (SELECT id FROM appointments WHERE status = 'booked')",
+        (now,)
+    )
+    conn.commit()
 
 def inbox(conn, patient_id):
     pass
