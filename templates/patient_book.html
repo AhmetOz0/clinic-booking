@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Book Appointment — {{ doctor["name"] }} ({{ doctor["specialty"] }})</h2>
+
+<form method="get" action="{{ url_for('patient_book', doctor_id=doctor['id']) }}">
+  <label for="date">Select Date (YYYY-MM-DD):</label>
+  <input id="date" name="date" type="date" value="{{ selected_date }}" required>
+  <button type="submit">Check Slots</button>
+</form>
+
+{% if selected_date %}
+  <h3>Available Slots for {{ selected_date }}</h3>
+  {% if slots %}
+    <form method="post" action="{{ url_for('patient_book', doctor_id=doctor['id']) }}">
+      <input type="hidden" name="action" value="book">
+      <input type="hidden" name="date" value="{{ selected_date }}">
+      <label for="time">Time Slot:</label>
+      <select id="time" name="time" required>
+        {% for slot in slots %}
+          <option value="{{ slot }}">{{ slot }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Book Appointment</button>
+    </form>
+  {% else %}
+    <p>No free slots available for this date.</p>
+    <form method="post" action="{{ url_for('patient_book', doctor_id=doctor['id']) }}">
+      <input type="hidden" name="action" value="waitlist">
+      <input type="hidden" name="date" value="{{ selected_date }}">
+      <button type="submit">Join Waiting List</button>
+    </form>
+  {% endif %}
+{% endif %}
+
+<p><a href="{{ url_for('patient_home') }}">Back to Doctors</a></p>
+{% endblock %}

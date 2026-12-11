@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Doctors</h2>
+
+<form method="get" action="{{ url_for('patient_doctors') }}">
+  <label for="specialty">Specialty:</label>
+  <select id="specialty" name="specialty">
+    <option value="">All</option>
+    {% for spec in specialties %}
+      <option value="{{ spec }}" {% if spec == selected_specialty %}selected{% endif %}>{{ spec }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">Filter</button>
+</form>
+
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Specialty</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for doc in doctors %}
+      <tr>
+        <td>{{ doc["name"] }}</td>
+        <td>{{ doc["specialty"] }}</td>
+        <td><a href="{{ url_for('patient_book', doctor_id=doc['id']) }}">Book</a></td>
+      </tr>
+    {% else %}
+      <tr>
+        <td colspan="3">No doctors found.</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

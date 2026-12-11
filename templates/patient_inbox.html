@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Notifications & Reminders</h2>
+
+<ul>
+  {% for msg in messages %}
+    <li>
+      {% if msg is mapping %}
+        <strong>{{ msg.get("send_at", "") }}:</strong> {{ msg.get("message", "") }}
+      {% else %}
+        {{ msg["send_at"] if "send_at" in msg.keys() else "" }} — {{ msg["message"] }}
+      {% endif %}
+    </li>
+  {% else %}
+    <li>No reminders or notifications yet.</li>
+  {% endfor %}
+</ul>
+{% endblock %}
