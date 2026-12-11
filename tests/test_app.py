@@ -4,9 +4,12 @@
 #   client.get("/")              → ana sayfayı aç
 #   client.post("/choose", ...)  → formu gönder
 
+import datetime
+
 import pytest
 
 from app import app
+from db import get_connection
 from seed import seed
 
 
@@ -53,3 +56,39 @@ def test_logout_clears_session(client):
     assert response.headers["Location"].endswith("/")
     with client.session_transaction() as s:
         assert "user_id" not in s
+
+
+def test_patient_home_renders_without_build_error(client):
+    client.post("/choose", data={"role": "patient", "person_id": "1"})
+    response = client.get("/patient")
+    assert response.status_code == 200
+
+
+def test_patient_inbox_renders(client):
+    client.post("/choose", data={"role": "patient", "person_id": "1"})
+    response = client.get("/patient/inbox")
+    assert response.status_code == 200
+
+
+def test_patient_cannot_cancel_another_patients_appointment(client):
+    future_date = (datetime.date.today() + datetime.timedelta(days=2)).isoformat()
+    conn = get_connection(app.config["DB_PATH"])
+    conn.execute(
+        "INSERT INTO appointments (doctor_id, patient_id, date, time, status) VALUES (?, ?, ?, ?, 'booked')",
+        (1, 1, future_date, "09:00"),
+    )
+    conn.commit()
+    appt_id = conn.execute("SELECT id FROM appointments WHERE patient_id = 1").fetchone()["id"]
+    conn.close()
+
+    client.post("/choose", data={"role": "patient", "person_id": "2"})
+    client.post(
+        "/patient/appointments",
+        data={"action": "cancel", "appointment_id": str(appt_id)},
+        follow_redirects=True,
+    )
+
+    conn = get_connection(app.config["DB_PATH"])
+    status = conn.execute("SELECT status FROM appointments WHERE id = ?", (appt_id,)).fetchone()["status"]
+    conn.close()
+    assert status == "booked"
