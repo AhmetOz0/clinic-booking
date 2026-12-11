@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>My Appointments</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Doctor</th>
+      <th>Specialty</th>
+      <th>Date</th>
+      <th>Time</th>
+      <th>Status</th>
+      <th>Reschedule / Cancel</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for appt in appointments %}
+      <tr>
+        <td>{{ appt["doctor_name"] }}</td>
+        <td>{{ appt["specialty"] }}</td>
+        <td>{{ appt["date"] }}</td>
+        <td>{{ appt["time"] }}</td>
+        <td>{{ appt["status"] }}</td>
+        <td>
+          {% if appt["status"] == "booked" %}
+            <form method="post" action="{{ url_for('patient_appointments') }}" style="display:inline;">
+              <input type="hidden" name="action" value="change">
+              <input type="hidden" name="appointment_id" value="{{ appt['id'] }}">
+              <input type="date" name="new_date" value="{{ appt['date'] }}" required>
+              <input type="time" name="new_time" value="{{ appt['time'] }}" required>
+              <button type="submit">Change</button>
+            </form>
+            <form method="post" action="{{ url_for('patient_appointments') }}" style="display:inline;">
+              <input type="hidden" name="action" value="cancel">
+              <input type="hidden" name="appointment_id" value="{{ appt['id'] }}">
+              <button type="submit">Cancel</button>
+            </form>
+          {% else %}
+            —
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr>
+        <td colspan="6">No appointments yet.</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

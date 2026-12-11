@@ -13,6 +13,9 @@
 import os
 import sys
 import datetime
+import booking  # noqa: E402
+import reminders  # noqa: E402
+from validation import validate_date, validate_id, validate_time  # noqa: E402
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 
@@ -78,8 +81,176 @@ def logout():
 
 @app.route("/patient")
 def patient_home():
-    # Yer tutucu: gerçek hasta sayfası buraya gelecek.
-    return "Patient pages will be here. <a href='/'>Back</a>"
+    """Hasta ana sayfası: doktorları listeler ve uzmanlığa göre filtreler."""
+    if session.get("role") != "patient" or not session.get("user_id"):
+        return redirect(url_for("home"))
+
+    specialty = request.args.get("specialty", "").strip()
+    conn = get_connection(app.config["DB_PATH"])
+    try:
+        specialties_rows = conn.execute(
+            "SELECT DISTINCT specialty FROM doctors WHERE specialty IS NOT NULL ORDER BY specialty"
+        ).fetchall()
+        specialties = [row["specialty"] for row in specialties_rows]
+
+        if specialty:
+            doctors = conn.execute(
+                "SELECT * FROM doctors WHERE specialty = ? ORDER BY name",
+                (specialty,),
+            ).fetchall()
+        else:
+            doctors = conn.execute("SELECT * FROM doctors ORDER BY name").fetchall()
+    finally:
+        conn.close()
+
+    return render_template(
+        "patient_doctors.html",
+        doctors=doctors,
+        specialties=specialties,
+        selected_specialty=specialty,
+    )
+
+
+@app.route("/patient/book/<int:doctor_id>", methods=["GET", "POST"])
+def patient_book(doctor_id):
+    """Seçilen doktor için uygun saatleri gösterir, randevu alır veya bekleme listesine ekler."""
+    if session.get("role") != "patient" or not session.get("user_id"):
+        return redirect(url_for("home"))
+
+    conn = get_connection(app.config["DB_PATH"])
+    try:
+        valid_doctor_id = validate_id(doctor_id, "doctor_id")
+        doctor = conn.execute(
+            "SELECT * FROM doctors WHERE id = ?",
+            (valid_doctor_id,),
+        ).fetchone()
+        if doctor is None:
+            flash("Doctor not found.")
+            return redirect(url_for("patient_home"))
+
+        selected_date = (
+            request.form.get("date")
+            or request.args.get("date")
+            or ""
+        ).strip()
+        slots = []
+        valid_date = None
+
+        if selected_date:
+            try:
+                valid_date = validate_date(selected_date)
+                slots = booking.free_slots(conn, valid_doctor_id, valid_date)
+            except ValueError as exc:
+                flash(str(exc))
+
+        if request.method == "POST":
+            action = request.form.get("action", "book")
+            patient_id = validate_id(session["user_id"], "patient_id")
+
+            try:
+                if not valid_date:
+                    valid_date = validate_date(request.form.get("date", ""))
+
+                if action == "waitlist":
+                    booking.join_waiting_list(conn, valid_doctor_id, patient_id, valid_date)
+                    conn.commit()
+                    flash("Added to the waiting list for this date.")
+                    return redirect(url_for("patient_book", doctor_id=valid_doctor_id, date=valid_date))
+
+                selected_time = validate_time(request.form.get("time", ""))
+                booking.book(conn, valid_doctor_id, patient_id, valid_date, selected_time)
+                conn.commit()
+                flash("Appointment booked successfully.")
+                return redirect(url_for("patient_appointments"))
+            except ValueError as exc:
+                conn.rollback()
+                flash(str(exc))
+                if valid_date:
+                    slots = booking.free_slots(conn, valid_doctor_id, valid_date)
+
+        return render_template(
+            "patient_book.html",
+            doctor=doctor,
+            selected_date=valid_date or selected_date,
+            slots=slots,
+        )
+    finally:
+        conn.close()
+
+
+@app.route("/patient/appointments", methods=["GET", "POST"])
+def patient_appointments():
+    """Hastanın randevularını listeler, değiştirme ve iptal işlemlerini yönetir."""
+    if session.get("role") != "patient" or not session.get("user_id"):
+        return redirect(url_for("home"))
+
+    conn = get_connection(app.config["DB_PATH"])
+    try:
+        patient_id = validate_id(session["user_id"], "patient_id")
+
+        if request.method == "POST":
+            action = request.form.get("action", "")
+            try:
+                appointment_id = validate_id(request.form.get("appointment_id", ""), "appointment_id")
+
+                if action == "cancel":
+                    promoted_id = booking.cancel(conn, appointment_id)
+                    conn.commit()
+                    if promoted_id is not None:
+                        flash("Appointment cancelled; a patient from the waiting list was assigned.")
+                    else:
+                        flash("Appointment cancelled.")
+                elif action == "change":
+                    new_date = validate_date(request.form.get("new_date", ""))
+                    new_time = validate_time(request.form.get("new_time", ""))
+                    booking.change(conn, appointment_id, new_date, new_time)
+                    conn.commit()
+                    flash("Appointment updated.")
+                else:
+                    flash("Invalid action.")
+            except ValueError as exc:
+                conn.rollback()
+                flash(str(exc))
+
+            return redirect(url_for("patient_appointments"))
+
+        appointments = conn.execute(
+            """
+            SELECT a.id, a.doctor_id, a.date, a.time, a.status, d.name AS doctor_name, d.specialty
+            FROM appointments a
+            JOIN doctors d ON d.id = a.doctor_id
+            WHERE a.patient_id = ?
+            ORDER BY a.date DESC, a.time DESC
+            """,
+            (patient_id,),
+        ).fetchall()
+
+        return render_template("patient_appointments.html", appointments=appointments)
+    finally:
+        conn.close()
+
+
+@app.route("/patient/inbox")
+def patient_inbox():
+    """Hastanın hatırlatma ve bildirim mesajlarını gösterir."""
+    if session.get("role") != "patient" or not session.get("user_id"):
+        return redirect(url_for("home"))
+
+    conn = get_connection(app.config["DB_PATH"])
+    try:
+        patient_id = validate_id(session["user_id"], "patient_id")
+        messages = []
+        if hasattr(reminders, "process_due_reminders"):
+            reminders.process_due_reminders(conn)
+            conn.commit()
+        if hasattr(reminders, "get_patient_messages"):
+            messages = reminders.get_patient_messages(conn, patient_id)
+        elif hasattr(reminders, "list_patient_reminders"):
+            messages = reminders.list_patient_reminders(conn, patient_id)
+    finally:
+        conn.close()
+
+    return render_template("patient_inbox.html", messages=messages)
 
 
 # --- DOKTOR + İSTATİSTİK SAYFALARI -------------------------------------------
