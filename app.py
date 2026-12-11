@@ -13,16 +13,16 @@
 import os
 import sys
 import datetime
-import booking  # noqa: E402
-import reminders  # noqa: E402
-from validation import validate_date, validate_id, validate_time  # noqa: E402
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 
 # src/ klasöründeki modülleri (db, booking ...) import edebilmek için.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 from db import DB_PATH, get_connection  # noqa: E402
+import booking  # noqa: E402
+import reminders  # noqa: E402
 import stats  # noqa: E402
+from validation import validate_date, validate_id, validate_time  # noqa: E402
 
 app = Flask(__name__)
 # session'ı imzalamak için gerekli bir anahtar.
@@ -192,6 +192,12 @@ def patient_appointments():
             action = request.form.get("action", "")
             try:
                 appointment_id = validate_id(request.form.get("appointment_id", ""), "appointment_id")
+                appt = conn.execute(
+                    "SELECT id, patient_id FROM appointments WHERE id = ?",
+                    (appointment_id,),
+                ).fetchone()
+                if appt is None or appt["patient_id"] != patient_id:
+                    raise ValueError("You can only manage your own appointments.")
 
                 if action == "cancel":
                     promoted_id = booking.cancel(conn, appointment_id)
@@ -232,21 +238,13 @@ def patient_appointments():
 
 @app.route("/patient/inbox")
 def patient_inbox():
-    """Hastanın hatırlatma ve bildirim mesajlarını gösterir."""
     if session.get("role") != "patient" or not session.get("user_id"):
         return redirect(url_for("home"))
 
     conn = get_connection(app.config["DB_PATH"])
     try:
         patient_id = validate_id(session["user_id"], "patient_id")
-        messages = []
-        if hasattr(reminders, "process_due_reminders"):
-            reminders.process_due_reminders(conn)
-            conn.commit()
-        if hasattr(reminders, "get_patient_messages"):
-            messages = reminders.get_patient_messages(conn, patient_id)
-        elif hasattr(reminders, "list_patient_reminders"):
-            messages = reminders.list_patient_reminders(conn, patient_id)
+        messages = reminders.inbox(conn, patient_id)
     finally:
         conn.close()
 
