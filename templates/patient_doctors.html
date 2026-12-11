@@ -1,14 +1,6 @@
 {% extends "base.html" %}
 
 {% block content %}
-<nav>
-  <ul>
-    <li><a href="{{ url_for('patient_home') }}">Doctors</a></li>
-    <li><a href="{{ url_for('patient_appointments') }}">My Appointments</a></li>
-    <li><a href="{{ url_for('patient_inbox') }}">Inbox</a></li>
-  </ul>
-</nav>
-
 <h2>Doctors</h2>
 
 <form method="get" action="{{ url_for('patient_home') }}">
