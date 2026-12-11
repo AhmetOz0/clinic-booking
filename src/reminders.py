@@ -2,8 +2,7 @@ import datetime
 
 FORMAT = "%Y-%m-%d %H:%M"
 
-
-def schedule_reminder(conn, appointment_id):
+def read_appointment(conn, appointment_id):
     # Get data from db
     row = conn.execute(
         "SELECT appointments.date, appointments.time, doctors.name "
@@ -12,6 +11,14 @@ def schedule_reminder(conn, appointment_id):
         (appointment_id,),
     ).fetchone()
 
+    return row
+
+# Saves a reminder to be sent 24 hours before the appointment.
+def schedule_reminder(conn, appointment_id):
+
+    # Get row from read_appointment
+    row = read_appointment(conn, appointment_id)
+
     # Get date, time and merge into 1
     date = row["date"]
     time = row["time"]
@@ -19,8 +26,8 @@ def schedule_reminder(conn, appointment_id):
     date_and_time = f"{date} {time}"
     stripped = datetime.datetime.strptime(date_and_time, FORMAT)
 
-    # Remove 24 hr from time (Reminder had to sent 1 day before !!!)
-    # And convert into TEXT
+    # Remove 24 hr from time (reminder must be sent 1 day before)
+    # and convert into TEXT
     send_at = (stripped - datetime.timedelta(hours=24)).strftime(FORMAT)
 
     # Create message
@@ -34,9 +41,18 @@ def schedule_reminder(conn, appointment_id):
     conn.commit()
 
 def notify_promoted(conn, appointment_id):
-    pass
+    row = read_appointment(conn, appointment_id)
 
+    send_at = datetime.datetime.now().strftime(FORMAT)
+    
+    message = f"From the waiting list: you got an appointment with {row['name']} on {row['date']} at {row['time']}."
 
+    # Save values into db
+    conn.execute(
+        "INSERT INTO reminders (appointment_id, send_at, message) VALUES (?, ?, ?)",
+        (appointment_id, send_at, message),
+    )
+    conn.commit()
 def send_due(conn, now=None):
     pass
 
