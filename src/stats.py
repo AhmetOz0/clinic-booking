@@ -27,7 +27,7 @@ def appointments_per_weekday(conn):
         "WHERE status = 'booked'",
         conn,
     )
-    days = pd.to_datetime(df["date"]).dt.dayofweek
+    days = pd.to_datetime(df["date"]).dt.day_of_week
 
     return days.value_counts().sort_index()
 

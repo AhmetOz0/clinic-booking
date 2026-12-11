@@ -19,6 +19,7 @@ from flask import Flask, flash, redirect, render_template, request, session, url
 # src/ klasöründeki modülleri (db, booking ...) import edebilmek için.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 from db import DB_PATH, get_connection  # noqa: E402
+import stats  # noqa: E402
 
 app = Flask(__name__)
 # session'ı imzalamak için gerekli bir anahtar.
@@ -29,6 +30,7 @@ app.config["DB_PATH"] = DB_PATH
 
 # Rol → hangi tablodan seçilir. Kullanıcının yazdığı metin SQL'e girmesin diye sabit sözlük.
 ROLE_TABLES = {"patient": "patients", "doctor": "doctors"}
+DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
 # --- ORTAK SAYFALAR ----------------------------------------------------------
@@ -168,6 +170,28 @@ def doctor_hours():
     conn.close()
     hours = {row["weekday"]: row for row in rows}
     return render_template("doctor_hours.html", hours=hours)
+
+# Shows usage statistics and bar charts.
+@app.route("/stats")
+def stats_page():
+    # Connect to DB
+    conn = get_connection(app.config["DB_PATH"])
+
+    start = datetime.date.today()
+    end = start + datetime.timedelta(days=29)
+
+    charts = [
+        stats.bar_chart(stats.appointments_per_doctor(conn), "Appointments per doctor"),
+        stats.bar_chart(
+            stats.appointments_per_weekday(conn).rename(index=dict(enumerate(DAY_NAMES))),
+            "Appointments per weekday",
+        ),
+        stats.bar_chart(stats.occupancy_rate(conn, str(start), str(end)), "Occupancy rate (%)"),
+    ]
+
+    cancel_rate = stats.cancellation_rate(conn)
+    conn.close()
+    return render_template("stats.html", charts=charts, cancel_rate=cancel_rate, start=start, end=end)
 
 
 if __name__ == "__main__":
