@@ -10,6 +10,8 @@
 import datetime
 import sqlite3
 
+from reminders import notify_promoted, schedule_reminder
+
 
 # --- 1. ADIM: SAAT LİSTESİ ---------------------------------------------------
 
@@ -101,6 +103,7 @@ def book(conn, doctor_id, patient_id, date, time):
     except sqlite3.IntegrityError:
         raise ValueError("You already have an appointment at this time")
     conn.commit()
+    schedule_reminder(conn, cur.lastrowid)
     return cur.lastrowid   # yeni randevunun id'si
 
 
@@ -133,6 +136,7 @@ def cancel(conn, appointment_id):
             continue   # bu kişi o saatte başka yerde → sıradakini dene
         conn.execute("DELETE FROM waiting_list WHERE id = ?", (w["id"],))
         conn.commit()
+        notify_promoted(conn, new_id)
         return new_id
 
     conn.commit()   # bekleyen yoksa sadece iptali kaydet
