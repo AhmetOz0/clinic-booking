@@ -67,4 +67,12 @@ def send_due(conn, now=None):
     conn.commit()
 
 def inbox(conn, patient_id):
-    pass
+    send_due(conn)
+    # Send to patient inbox
+    return conn.execute(
+        "SELECT reminders.message, reminders.send_at "
+        "FROM reminders JOIN appointments ON reminders.appointment_id = appointments.id "
+        "WHERE patient_id = ? AND sent = 1 "
+        "ORDER BY reminders.send_at DESC",
+        (patient_id,)
+    ).fetchall()
