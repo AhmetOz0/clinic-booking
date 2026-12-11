@@ -1,5 +1,9 @@
-from booking import make_slots
+import base64
+import io
 import pandas as pd
+
+from matplotlib.figure import Figure
+from booking import make_slots
 
 def appointments_per_doctor(conn):
     df = pd.read_sql(
@@ -44,3 +48,24 @@ def count_slots(conn, doctor_id, start, end):
         if row:
             total += len(make_slots(row["start_time"], row["end_time"], row["slot_minutes"]))
     return total
+
+def occupancy_rate(conn, start, end):
+    rates = {}
+    for doctor in conn.execute("SELECT id, name FROM doctors").fetchall():
+        total = count_slots(conn, doctor["id"], start, end)
+        booked = conn.execute(
+            "SELECT COUNT(*) FROM appointments "
+            "WHERE doctor_id = ? AND status = 'booked' AND date BETWEEN ? AND ?",
+            (doctor["id"], start, end),
+        ).fetchone()[0]
+        rates[doctor["name"]] = booked / total * 100 if total else 0
+    return pd.Series(rates)
+
+def bar_chart(data, title):
+    figure = Figure(figsize=(8, 4))
+    axes = figure.subplots()
+    axes.bar(data.index.astype(str), data.values)
+    axes.set_title(title)
+    buffer = io.BytesIO()
+    figure.savefig(buffer, format="png", bbox_inches="tight")
+    return base64.b64encode(buffer.getvalue()).decode()
