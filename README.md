@@ -19,15 +19,45 @@ Built with Python, Flask and SQLite.
 
 ## How to install and run
 
+Requires Python 3.10 or newer. Run these commands in a terminal (VS Code terminal is fine):
+
 ```bash
+# 1. Download the project and enter the folder
 git clone https://github.com/AhmetOz0/clinic-booking.git
 cd clinic-booking
+
+# 2. Create and activate a virtual environment
 python -m venv .venv
-# Windows: .venv\Scripts\activate     macOS/Linux: source .venv/bin/activate
+# macOS/Linux:
+source .venv/bin/activate
+# Windows:
+.venv\Scripts\activate
+
+# 3. Install the libraries
 pip install -r requirements.txt
+
+# 4. Create the database with synthetic data (do this once; running it again resets the data)
+python src/seed.py
+
+# 5. Start the web application
+python app.py
 ```
 
-*Run instructions will be added when the application is ready.*
+Then open **http://127.0.0.1:5001** in a browser. Choose a patient or a doctor on the start page to log in.
+Stop the server with `Ctrl + C`.
+
+> Port 5001 is used because port 5000 is taken by AirPlay on macOS.
+
+**Run the automated tests** (they use a temporary database, `clinic.db` is not touched):
+
+```bash
+pytest
+```
+
+### What you can try
+
+- **As a patient:** list doctors (filter by specialty), pick a date and book a free slot, see *My Appointments* to cancel or change an appointment, join the waiting list when a day is full, read reminders in the *Inbox*.
+- **As a doctor:** see today's or this week's appointments, set weekly working hours, open *Statistics* (appointments per doctor and per weekday, cancellation rate, occupancy).
 
 ## Data
 
@@ -37,20 +67,23 @@ pip install -r requirements.txt
 
 > No real people's personal data, passwords or health records are stored.
 
-## Folder structure (planned)
+## Folder structure
 
 ```
 ├── README.md
-├── requirements.txt      # libraries needed
-├── tasarım.md            # design document (Turkish)
-├── app.py                # Flask application (entry point)
-├── src/                  # modules: database, booking rules, validation, reminders, statistics
-├── templates/            # HTML templates
-├── tests/                # automated tests (pytest)
-├── notebooks/
-│   └── project.ipynb     # notebook from the course template
-└── reports/
-    └── final_report.pdf
+├── requirements.txt        # libraries needed
+├── pytest.ini              # test settings (where to find code and tests)
+├── tasarım.md              # design document (Turkish)
+├── app.py                  # Flask application: all web pages (routes), entry point
+├── src/
+│   ├── db.py               # SQLite connection and table definitions
+│   ├── seed.py             # fills the database with synthetic data
+│   ├── booking.py          # booking rules: free slots, book, cancel, change, waiting list
+│   ├── validation.py       # input checks (ids, dates, times, e-mail, phone)
+│   ├── reminders.py        # simulated e-mail reminders and waiting-list notices
+│   └── stats.py            # usage statistics and bar charts
+├── templates/              # HTML pages (base layout, start page, patient and doctor pages)
+└── tests/                  # automated tests (pytest)
 ```
 
 ## Who did what
@@ -61,7 +94,25 @@ pip install -r requirements.txt
 | @Osman581 | Patient side: pages, templates, input validation | patient routes in `app.py`, `templates/patient_*`, `src/validation.py` |
 | @FrenzySx | Doctor side, reminders, statistics | doctor/stats routes in `app.py`, `templates/doctor_*`, `src/reminders.py`, `src/stats.py` |
 
-Every member commits their own work from their own GitHub account.
+**Ahmed Emin Özaslan (@AhmetOz0)**
+- Project setup and design document (`tasarım.md`), README.
+- Database schema (`src/db.py`): six tables with rules (`NOT NULL`, `CHECK`, foreign keys) and two unique indexes that block double booking for a doctor and for a patient at the same date and time.
+- Synthetic data (`src/seed.py`): 5 doctors, 20 patients, weekly schedules.
+- Booking rules (`src/booking.py`): free-slot calculation, book, cancel, change, waiting list with automatic promotion when a slot is freed.
+- Tests for the booking rules (`tests/test_booking.py`) and the start page (`tests/test_app.py`), `pytest.ini`.
+- Flask base (`app.py`): start page, choosing a patient/doctor, session, log out; base layout with the shared menu (`templates/base.html`, `templates/home.html`).
+
+**Osman Salih Akbulut (@Osman581)**
+- Input validation (`src/validation.py`): ids, dates (not in the past, at most 60 days ahead), times, e-mail, phone, with tests (`tests/test_validation.py`).
+- Patient pages (`app.py` patient routes, `templates/patient_*`): doctor list with specialty filter, booking page with free slots and waiting list, *My Appointments* with cancel/change, *Inbox*.
+- Fixes: start-up import order, ownership check (a patient can only manage their own appointments), inbox connection, navigation links and page styling, with regression tests.
+
+**İbrahim Çakır (@FrenzySx)**
+- Simulated e-mail reminders (`src/reminders.py`): a reminder 24 hours before each appointment, a notice when a patient is promoted from the waiting list, sending due messages to the patient inbox; connected to booking and cancelling in `src/booking.py`; tests in `tests/test_reminders.py`.
+- Doctor pages (`app.py` doctor routes, `templates/doctor_*`): daily and weekly appointment lists, editing weekly working hours with validation.
+- Usage statistics (`src/stats.py`, `templates/stats.html`): appointments per doctor and per weekday, cancellation rate, occupancy rate, bar charts with pandas and Matplotlib; tests in `tests/test_stats.py`.
+
+Every member commits their own work from their own GitHub account; the commit history and pull requests show who did what.
 
 ## External code, libraries and AI tools
 
@@ -71,8 +122,8 @@ Every member commits their own work from their own GitHub account.
 | SQLite (`sqlite3`, standard library) | Database | `src/db.py` |
 | pandas, Matplotlib | Usage statistics and charts | `src/stats.py` |
 | pytest | Automated tests | `tests/` |
+| Pico CSS (loaded from a CDN) | Simple page styling | `templates/base.html` |
 
-## Reports and video
+## Presentation video
 
-- Final report: [`reports/final_report.pdf`](reports/final_report.pdf)
-- Presentation video: *link will be added at the final*
+*Google Drive link will be added here.*
